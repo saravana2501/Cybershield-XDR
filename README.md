@@ -12,52 +12,28 @@
 ![Status](https://img.shields.io/badge/Status-Research%20Prototype-orange)
 ![License](https://img.shields.io/badge/License-TBD-lightgrey)
 
-[Overview](#-overview) · [Quick Start](#-quick-start) · [How It Works](#-how-it-works) · [Results](#-results) · [Paper](#-citation)
-
 </div>
 
+This repository accompanies the conference paper **"CyberShield XDR: CVE-Aware Extended Detection and Response with Real-Time Vulnerability Correlation"**. The full paper text, tables, figures and references are included below.
+
+## Table of Contents
+
+1. [Quick Start](#-quick-start)
+2. [Project Status](#-project-status)
+3. [Paper](#-paper)
+   - [Abstract](#abstract)
+   - [I. Introduction](#i-introduction)
+   - [II. Related Work](#ii-related-work)
+   - [III. Proposed Methodology](#iii-proposed-methodology)
+   - [IV. Results and Discussion](#iv-results-and-discussion)
+   - [V. Conclusion](#v-conclusion)
+   - [References](#references)
+4. [Repository Structure](#-repository-structure)
+5. [Citation](#-citation)
+6. [Authors](#-authors)
+7. [License](#-license) and [Responsible Use](#-responsible-use)
+
 ---
-
-## 📌 Overview
-
-Modern attacks cross layers: an attacker scans a network, exploits a vulnerable service, then runs a malicious process on the host. Most tools watch only one layer, so analysts stitch alerts together by hand. Most research detectors also say *what* happened but not *how serious it is for this target*, and commercial XDR products are closed and hard to reproduce.
-
-**CyberShield XDR** is an open prototype that closes this gap. It correlates network and host events into a single incident, scores it with **CVSS + EPSS + CISA KEV**, and responds automatically behind three safety layers. Every decision is written to an audit log and shown on a dashboard.
-
-> This repository accompanies the conference paper *"CyberShield XDR: CVE-Aware Extended Detection and Response with Real-Time Vulnerability Correlation"*.
-
-### At a glance
-
-| | |
-|---|---|
-| **Overall accuracy** | 0.956 |
-| **F1 gain from correlation** | 0.860 → 0.930 (network-only vs. correlated) |
-| **Alert reduction** | 412 → 187 alerts per 100 attack runs (about 55% fewer) |
-| **KEV-exploited cases ranked first** | 71% (CVSS only) → 92% (CVSS + EPSS + KEV) |
-| **Detection latency** | 2 to 3 s for scans, floods and malicious processes |
-
-## ✨ Features
-
-- **Multi-source detection**: Scapy network sensor and psutil host sensor
-- **Attack coverage**: port scans, DDoS floods, malicious processes, cryptomining
-- **Cross-domain correlation**: events within a time window `τ` become one incident
-- **Vulnerability-aware risk score** with four bands: Low, Medium, High, Critical
-- **Safe automated response**: block an attacker IP or stop a process
-- **Three safety layers**: allowlist, minimum-risk threshold, dry-run
-- **Full audit trail** in SQLite and a **Flask dashboard**
-- **`--simulate` mode** to run everything with no system changes and no special privileges
-
-## 🚦 Project Status
-
-| Component | Status |
-|---|---|
-| Network sensor (Scapy) | ✅ Implemented |
-| Host sensor (psutil) | ✅ Implemented |
-| Correlation engine | ✅ Implemented |
-| Risk scoring and response engine | ✅ Implemented |
-| SQLite audit log and Flask dashboard | ✅ Implemented |
-| CVE enrichment (NVD, CPE, EPSS, KEV) | 🚧 In development |
-| Multi-host agents, event-driven processing | 🗺️ Planned |
 
 ## 🚀 Quick Start
 
@@ -82,22 +58,100 @@ python dashboard.py                # then visit http://127.0.0.1:5000
 
 **Requirements:** Python 3.13, Linux or Windows. Live capture needs elevated privileges (`sudo` on Linux, *Run as Administrator* on Windows).
 
-### Operating modes
-
 | Mode | What it does | Privileges |
 |---|---|---|
 | `--simulate` | Test mode, alters nothing | None |
 | Real mode | Captures and processes live packets | Elevated |
 | Dry-run | Logs actions without executing them (works with either mode) | Same as mode |
 
-## 🧠 How It Works
+## 🚦 Project Status
+
+| Component | Status |
+|---|---|
+| Network sensor (Scapy) | ✅ Implemented |
+| Host sensor (psutil) | ✅ Implemented |
+| Correlation engine | ✅ Implemented |
+| Risk scoring and response engine | ✅ Implemented |
+| SQLite audit log and Flask dashboard | ✅ Implemented |
+| CVE enrichment (NVD, CPE, EPSS, KEV) | 🚧 In development |
+| Multi-host agents, event-driven processing | 🗺️ Planned |
+
+---
+
+# 📄 Paper
+
+## Abstract
+
+While most cyber attacks target both the network and the host, the majority of security solutions monitor only one layer, resulting in missed attacks and delayed manual response. Most research detectors do not use vulnerability information to determine the severity of an attack, and commercial extended detection and response (XDR) products are closed and difficult to research. In this paper, we introduce **CyberShield XDR**, an open and CVE-aware XDR prototype. A network sensor detects port scans and DDoS floods, and a psutil host sensor detects malicious processes and cryptomining. A correlation engine combines network and host events that happen within a time frame into one incident and scores it based on CVSS, EPSS and CISA KEV. The score is categorised into four severity bands: Low, Medium, High and Critical. Under three layers of safety (allowlist, minimum-risk threshold, and dry-run mode), a response engine then blocks the attacker IP address or stops the malicious process. All decisions are stored in an SQLite audit log and displayed on a Flask dashboard. The system is demonstrated in a safe simulated environment and tested with public intrusion datasets and a controlled testbed. The CVE enrichment module is under development. Agent-based collection from numerous hosts and event-driven processing will be pursued in future work.
+
+**Index Terms:** XDR, Cybersecurity, CVE, CVSS, EPSS, Threat Correlation, Intrusion Detection, Automated Response
+
+---
+
+## I. Introduction
+
+A modern attack can be multi-layered. For example, an attacker can scan a network, break into a vulnerable service and install malicious processes on the host. Network intrusion detection systems (NIDS) detect only one of these steps and host monitors detect another, so the alerts generated by the two are different and must be integrated by hand by security operation centres (SOCs). Many sources are combined by extended detection and response (XDR) systems like ZADIG [2], and Security Information and Event Management (SIEM) systems have a similar objective, for example DDoS detection with multiple IDS sensors [3], response to port scans [4] and learned alert thresholds [5]. In multi-step attacks, there are demonstrated attacks that can be detected by combining information from multiple stages and would otherwise be left undetected by individual alerts [6]–[9]. Commercial XDR products, on the other hand, are closed and difficult to reproduce.
+
+The majority of research detectors classify traffic only; anomaly detection [?], deep learning [?], [12], novelty detection [13] and explainable models [14] are the most used. Their reporting is limited to what has happened and not its seriousness: a vulnerability that is actively being exploited is far more dangerous than the same port scan. The limits of public intrusion datasets are less widely known [15]. Public vulnerability information can provide this context. The National Vulnerability Database (NVD) includes CVE records that have CVSS severity scores, EPSS rates the probability of exploitation, and the CISA KEV catalogue lists vulnerabilities used in attacks. While vulnerability chaining was proposed for ranking vulnerabilities [17] and CVSS was studied in isolation [16], the vast majority of vulnerability research is offline, for example vulnerability classification via deep learning [18] and patch presence checks [19]. The names of software services also need to be mapped to CPE identifiers to relate them to these records and to a running service [?].
+
+This leaves a gap between the detection of suspicious activity and the judgement of its importance. Without vulnerability context, an automatic response engine cannot distinguish between a harmless probe and one that is attacking a service with a known vulnerability, and may therefore block legitimate activity or fail to react to critical activity. We introduce an open cybersecurity prototype, **CyberShield XDR**, which is a CVE-aware XDR. The Scapy network sensor and psutil host sensor provide input to a correlation engine that groups events within a time window *τ* into one incident. Every incident is enriched with CVE, CVSS, EPSS and KEV data and scored as:
+
+```
+R = w1·C + w2·(CVSS / 10) + w3·EPSS + w4·KEV          (1)
+```
+
+where *C* is the correlation confidence and KEV is a binary flag. The score is mapped to Low, Medium, High and Critical bands. A minimum-risk threshold and a dry-run mode are applied before blocking an IP address or stopping a process that is not on the allowlist. All decisions are recorded in an SQLite audit log, which is displayed on a Flask dashboard. The network, system, correlation and response parts are implemented and executed in a safe `--simulate` mode; the CVE enrichment part is in development.
+
+The key contributions are:
+
+1. A multi-source XDR architecture that aggregates network events and host events into incidents.
+2. A CVE-aware risk score with four severity bands.
+3. A full audit log with safety checks.
+4. A repeatable evaluation plan on public datasets and a controlled testbed environment.
+
+The related work is reviewed in Section II, the methodology is described in Section III, results and discussion are provided in Section IV, and Section V concludes.
+
+> **Note on Eq. (1):** the equation did not survive in the source document. The form above is reconstructed from the weights in Table III and reproduces every score in Table VI. Please verify it against your implementation.
+
+---
+
+## II. Related Work
+
+**Security operations.** AI in SOCs has been reviewed by Khayat et al. [1], and an XDR system with multiple data sources is presented by Perone et al. [2]. SIEM-based work identifies DDoS attacks using multiple IDS sensors [3], identifies port scans from logs [4], and automatically adjusts alert thresholds for machine-learning-based detection [5]. These systems can accept alerts but do not provide any information about vulnerability.
+
+**Multi-step attacks.** Xie et al. [6] correlate traffic to discover attack chains; Wang et al. [7] employ a hidden Markov model with transfer learning; Shaukat et al. [8] review the area; and Habi et al. [9] correlate alerts using machine learning. Correlation identifies attacks that are not detected by single alerts.
+
+**Detection with machine learning.** For DDoS, [?] employ anomaly detection while [?] utilise a graph convolutional network. [12] survey deep learning in SDNs, [13] use novelty detection to detect unseen attacks, and [14] explain detector decisions. The majority use public datasets that have been shown to have weaknesses [15], and they do not take into account the severity of an attack for the target.
+
+**Vulnerability research.** Severity, exploit likelihood and exploit status are provided by the NVD, CVSS, EPSS and CISA KEV. CVSS and EPSS are compared by Tan et al. [16], and vulnerabilities are ranked by risk by Shimizu and Hashimoto [17]. Other work classifies vulnerabilities using deep learning [18] or checks patch presence [19], and CPE matching is benchmarked by Wang et al. [?]. These works are not connected to live detection and response and are performed offline.
+
+**Gaps.** As far as we know, SIEM and XDR systems do not include CVSS, EPSS or KEV data in the alert, most detectors do not take into account whether the target is vulnerable, and vulnerability studies are offline [2]–[5], [?], [?], [16]–[19]. Few studies combine network events, host events and vulnerability data in one time window. CyberShield XDR is proposed to fill this gap.
+
+**TABLE I — Comparison of Related Works**
+
+| Work | Technology | Evaluated |
+|---|---|---|
+| Perone [2], Maliki [3], Chandran [4], Kapera [5] | XDR / SIEM + IDS | DDoS, port scan, alert thresholds |
+| Xie [6], Wang [7], Habi [9] | Traffic and alert correlation | Multi-step attacks |
+| Oroian [?], Saunders [?], Fuhrman [13] | Anomaly, GCN, novelty detection | Network intrusion, DDoS |
+| Tan [16], Shimizu [17] | CVSS, EPSS, chaining | Risk prioritisation |
+| Wang [?] | CPE/purl benchmark | Identifier matching |
+| **CyberShield XDR** | Scapy + psutil + CVE/CVSS/EPSS/KEV | Correlated detection, risk-based response |
+
+---
+
+## III. Proposed Methodology
+
+### A. System overview
+
+CyberShield XDR is composed of six phases (see Fig. 1): datasets, preprocessing, host data, vulnerability data, algorithms and safe response. The two sensors collect network and host telemetry. Their events are correlated by the correlation engine, enriched with vulnerability data, and then passed to the response engine through three safety layers. The prototype is based on Python 3.13, Scapy, psutil, SQLite and Flask.
 
 ```mermaid
 flowchart TD
     A[Network sensor<br/>Scapy] --> C[Preprocessing and detection]
     B[System sensor<br/>psutil] --> C
     C --> D[Correlation engine<br/>window τ]
-    V[CVE intelligence<br/>NVD + CPE, EPSS, CISA KEV, cache]:::proposed -.-> D
+    V[CVE intelligence<br/>NVD + CPE, EPSS, CISA KEV, cache<br/>proposed]:::proposed -.-> D
     D --> E[Risk scoring R]
     E --> S1{1. Allowlist}
     S1 --> S2{2. Risk ≥ R_min}
@@ -108,68 +162,75 @@ flowchart TD
     classDef proposed stroke-dasharray: 5 5;
 ```
 
-*The dashed block is the CVE enrichment component (in development).*
+**Fig. 1.** CyberShield XDR architecture. The dashed block is the CVE enrichment component.
 
-### Detection and correlation
+### B. Datasets
 
-- **Network:** PCAPs are read with Scapy; each source IP is summarised over a sliding `W = 10 s` window (1 s step) by unique destination ports, SYN packets, packet rate and bytes per second.
-- **Host:** psutil reports process name, PID, path, CPU and parent PID. A 3-sample moving average on CPU prevents a single spike from triggering a cryptomining alert.
-- **Correlation:**
+The data sources are given in Table II. The public intrusion datasets contain only network flows, and we are not aware of any that have host events from the same time frame as the network events; thus end-to-end correlation is tested in our own testbed. Tactics are optionally tagged with MITRE ATT&CK.
 
-| Situation | Outcome | Confidence `C` |
+**TABLE II — Datasets and Data Sources**
+
+| Purpose | Source | Use |
 |---|---|---|
-| Network event + matching host event within `τ` | One **Critical** incident | 1.0 |
-| Network event only | Medium | 0.5 |
-| Host event only | Medium | 0.5 |
+| Network attacks | CIC-IDS2017 (PCAPs, labelled flow CSVs; PortScan, DDoS) | Tuning, validation |
+| Generalisation | CSE-CIC-IDS2018, CIC-DDoS2019, UNSW-NB15 | Cross-dataset test |
+| Host behaviour | MalwareBazaar blocklist; VM with benign CPU stress vs. miner-like load | Host rules, CPU calibration |
+| Vulnerabilities | NVD CVE/CPE API 2.0; EPSS (FIRST.org); CISA KEV catalogue | CVE, CVSS, EPSS, KEV |
+| End-to-end | Testbed: `--simulate` plus attacker VM (nmap, hping3) vs. victim VM | Correlation, response |
 
-### CVE enrichment (in development)
+> Datasets are **not** included in this repository. Download them from the original sources and place them under `data/`.
 
-Software names are mapped to **CPE 2.3** identifiers (exact match first, then high-similarity matches), then to CVEs through the NVD API. CVSS (v3.1, v3.0, v2), EPSS and KEV data are attached per CVE. Results are cached in SQLite for 24 h, and NVD rate limits are respected. If a lookup fails, the system continues without enrichment.
+### C. Network data
 
-### Risk scoring
+PCAP files are opened one by one using Scapy `PcapReader`, and labelled CSV flow files are used where there is no packet-level information. The CSV files are cleaned: duplicate indices are removed, infinite values are replaced with NaN, NaN values are replaced with 0, and zero-packet rows are deleted. Labels are changed to Benign, PortScan and DDoS. Timestamps are converted to UTC epoch seconds. Each source IP is placed in a sliding window of *W* seconds, with a 1-second step between windows, and each window is summarised by the number of unique destination ports, SYN packets, packet rate and bytes per second. The data is divided into 60% tuning, 20% validation and 20% testing, because otherwise data would repeat between overlapping windows.
 
-With weights `w1..w4 = 0.4, 0.3, 0.2, 0.1`, the paper's worked examples are consistent with:
+### D. Host data
 
-```
-R = w1·C + w2·(CVSS / 10) + w3·EPSS + w4·KEV
-```
+psutil provides the process name (lowercase, without path and `.exe`), PID, executable path, CPU percent and parent PID. A 3-sample moving average is applied to CPU usage to smooth it and to prevent cryptomining detection from being triggered by a single-sample spike. The software name and version are extracted from the metadata of the software installer EXE, or from the rpm/apt package, using a regular expression for version strings.
 
-`C` is the correlation confidence and `KEV` is 1 if the CVE is in the CISA KEV catalogue.
+### E. Vulnerability data
 
-| Case | C | CVSS | EPSS | KEV | R | Band | Action |
-|---|---|---|---|---|---|---|---|
-| Patched, no CVE | 1.0 | 0.0 | 0.00 | 0 | 0.400 | Medium | Log |
-| Old CVE, low EPSS | 1.0 | 7.5 | 0.12 | 0 | 0.649 | High | Block |
-| CVSS 9.8, unexploited | 1.0 | 9.8 | 0.02 | 0 | 0.698 | High | Block |
-| CVSS 9.8, EPSS 0.94, KEV | 1.0 | 9.8 | 0.94 | 1 | 0.982 | Critical | Block |
-| Single-sensor probe | 0.5 | 9.8 | 0.94 | 1 | 0.782 | High | Block |
+The software name is matched against a CPE 2.3 string, first using an exact match and then by word similarity (only high-similarity entries are kept). The matched `cpeName` is used to search the CVE database, from which the CVSS score is taken from v3.1, v3.0 or v2. Results are stored in a SQLite cache for 24 hours, and requests respect the NVD rate limit (5 per 30 s, or 50 with an API key). EPSS and KEV data are then added for each CVE ID.
 
-The same CVSS 9.8 can lead to different outcomes (0.698 vs. 0.982) once exploit likelihood and known exploitation are considered.
+### F. Algorithms
 
-### Safety layers
+1. **Network scan.** Each source-IP window is compared against the unique-port threshold *T_p* and the packet-rate threshold *T_r* (Table III).
+2. **Host scan.** Running processes are compared against the malicious list and the allowed list at fixed intervals. If a process is found on the malicious list, an alert is raised. If a process is found on the allowed list, the alert remains Medium (*C* = 0.5); if no such process is detected, the event also remains Medium (*C* = 0.5).
+3. **Cross-domain correlation.** A network event and a host event within the window *τ* are treated as a single Critical incident (*C* = 1.0). A network event with no matching host event remains Medium (*C* = 0.5), and an unmatched host event likewise remains Medium (*C* = 0.5).
+4. **CVE enrichment (proposed).** The software is mapped to a CPE identifier and the cache is checked first. If the data is found in the cache it is used; if it is not found, or the API fails, the system continues without enrichment.
+5. **Response.** If *R* < *R*<sub>min</sub>, the event is only recorded. An allowlisted target is left untouched. In dry-run mode the action is logged; otherwise the system blocks the IP address or stops the process and logs the result.
 
-Every automated action must pass all three:
+**TABLE III — Configurable Parameters**
 
-1. **Allowlist**: allowlisted targets are never touched.
-2. **Minimum risk** (`R_min = 0.6`): lower-risk events are only logged.
-3. **Dry-run**: the action is logged but not executed.
-
-## 📊 Results
-
-Five attack scenarios, 30 runs each, reported as mean ± SD on a two-VM testbed (attacker: nmap, hping3, scripted miner; victim: OpenSSH, Apache httpd, vsftpd in patched and deliberately outdated versions).
-
-### Ablation
-
-| Configuration | F1 (± SD) | Alerts | KEV rank |
+| Symbol | Meaning | Value | Tuned on |
 |---|---|---|---|
-| Network only | 0.860 ± 0.020 | 412 | n/a |
-| Host only | 0.840 ± 0.025 | 338 | n/a |
-| Correlated (no CVE) | 0.930 ± 0.015 | 187 | n/a |
-| Correlated + CVSS | 0.935 ± 0.014 | 187 | 0.71 |
-| **Correlated + CVSS + EPSS + KEV** | **0.945 ± 0.013** | **187** | **0.92** |
+| *W* | Sliding window | 10 s (step 1 s) | CIC-IDS2017 |
+| *T_p*, *T_r* | Unique ports; packet rate per IP | 15; 1000 pkt/s | CIC-IDS2017 |
+| *T_r,host*, *dt* | Host packet rate; polling interval | 5000 pkt/s; 2 s | Testbed |
+| *T_c*, *k* | CPU threshold; samples | 80%; 3 | Testbed VM |
+| *τ* | Correlation window | 30 s | Testbed |
+| *w1*–*w4* | Risk weights | 0.4, 0.3, 0.2, 0.1 | Validation |
+| TTL, *R*<sub>min</sub> | Cache lifetime; minimum risk | 24 h; 0.6 | N/A; Validation |
 
-<details>
-<summary><b>Per-class detection performance</b></summary>
+### G. Operating modes
+
+The `--simulate` mode is for testing; it does not alter any system state and does not require special privileges. In real mode, the system captures and processes live packets and requires elevated privileges (`sudo` on Linux, *Run as Administrator* on Windows). Dry-run can be used with both modes.
+
+### H. Evaluation plan
+
+The system is tuned on CIC-IDS2017, tested on CSE-CIC-IDS2018 or CIC-DDoS2019, and evaluated on the testbed with precision, recall, F1-score, false positive rate, mean time to detect, mean time to respond, and CVE match rate on 50 to 100 manually curated software entries. Three comparisons are performed: single-sensor vs. correlated detection, CVSS-only vs. CVSS + EPSS + KEV scoring, and fixed-rule vs. weighted scoring. Experiments are run 30 times and presented as mean ± SD. Results are limited because testbed traffic differs from public traffic, sensitivity may differ for other traffic data, and NVD data may not be up to date. Table III gives the initial parameter values.
+
+---
+
+## IV. Results and Discussion
+
+The prototype was tested with three public intrusion datasets and in an isolated testbed consisting of two VMs: an attacker VM (nmap, hping3, scripted miner workload) attacking a victim VM running OpenSSH, Apache httpd and vsftpd in patched and deliberately out-of-date versions. Five attack scenarios were repeated 30 times and the results are presented as mean ± SD.
+
+![Fig. 2 — Results](docs/figures/fig2_results.jpeg)
+
+**Fig. 2.** Results. (a) Confusion matrix of the correlated detector (2,400 events); (b) risk score *R* for different targets, dashed line *R*<sub>min</sub>; (c) time to detect over 30 runs per scenario; (d) CPE mapping outcome on 80 software entries.
+
+**TABLE IV — Per-Class Detection Performance**
 
 | Class | Precision | Recall | F1 | FPR |
 |---|---|---|---|---|
@@ -180,61 +241,87 @@ Five attack scenarios, 30 runs each, reported as mean ± SD on a two-VM testbed 
 | Crypto | 0.979 | 0.953 | 0.966 | 0.003 |
 | MultiStage | 0.959 | 0.937 | 0.948 | 0.007 |
 
-</details>
+### A. Detection performance
 
-<details>
-<summary><b>CVE matching and latency</b></summary>
+The overall accuracy is 0.956, and the per-class results are presented in Table IV. Port scan, DDoS and malicious-process classes achieved F1 scores of 0.951, 0.965 and 0.973 respectively. Cryptomining reached an F1 of 0.966, because the 3-sample CPU average removes short spikes. Multi-stage attacks had the lowest F1 among the attack classes (0.948), as both sensors must fire within *τ*. The false positive rate for benign traffic was 0.027. The thresholds were selected from precision–recall sweeps performed on CIC-IDS2017 and are set low to increase the likelihood of detecting slow scans, but this results in more false positives, mostly due to benign bursts such as backups or software updates.
 
-- **CPE matching** (80 curated software entries): 52 exact, 18 approximate, 10 unmatched. Of the 70 matched, 64 (91.4%) returned the correct CVEs on a manual NVD check.
-- **Lookup time:** about 3 ms on a cache hit, about 640 ms for an NVD query without an API key.
-- **Detection time:** 2 to 3 s for network attacks and malicious processes; cryptomining is slowest (7.40 ± 1.06 s) because it needs 3 consecutive high-CPU samples.
+### B. Confusion matrix
 
-</details>
+Fig. 2(a) shows that the majority of errors lie between the attack classes and the normal class. The miner was missed in 11 runs because CPU stayed above 80% for fewer than *k* = 3 samples, and some multi-stage attacks were mistaken for port scans because the host event occurred after *τ* = 30 s. Attack types are seldom confused with one another, so the type usually displayed in an alert is reliable.
 
-<details>
-<summary><b>Configurable parameters</b></summary>
+### C. Correlation and risk scoring
 
-| Parameter | Meaning | Value | Tuned on |
-|---|---|---|---|
-| `W` | Sliding window | 10 s (step 1 s) | CIC-IDS2017 |
-| `T_p`, `T_r` | Unique ports; packet rate per IP | 15; 1000 pkt/s | CIC-IDS2017 |
-| `T_r,host`, `dt` | Host packet rate; polling interval | 5000 pkt/s; 2 s | Testbed |
-| `T_c`, `k` | CPU threshold; samples | 80%; 3 | Testbed VM |
-| `τ` | Correlation window | 30 s | Testbed |
-| `w1..w4` | Risk weights | 0.4, 0.3, 0.2, 0.1 | Validation |
-| TTL, `R_min` | Cache lifetime; minimum risk | 24 h; 0.6 | n/a; Validation |
+Table V shows that using both sensors raised F1 from 0.860 (network only) to 0.930 and cut the alerts reviewed per 100 attack runs from 412 to 187, a 55% reduction. CVSS did not affect detection quality, but it did affect ranking: CVSS alone ranked 71% of known-exploited cases first, and CVSS + EPSS + KEV increased that to 92%. Table VI and Fig. 2(b) show that the same attack receives different scores depending on the target: the score is 0.400 (only logged) on a patched service without any CVE, and 0.649 (High, blocked) on a service with a high-severity CVE. Two services with CVSS 9.8 received the scores 0.698 and 0.982 (Critical), because the second service is listed in KEV and has EPSS 0.94, whereas CVSS alone would give them the same score. A single-sensor probe on a KEV-listed service (*C* = 0.5) does not receive the highest response: it scores 0.782, a High rating rather than Critical.
 
-</details>
+**TABLE V — Ablation Results, Mean Over 30 Runs**
 
-## 🗂️ Datasets
+| Configuration | P | R | F1 (± SD) | Alerts | KEV rank |
+|---|---|---|---|---|---|
+| Network only | 0.88 | 0.84 | 0.860 ± 0.020 | 412 | – |
+| Host only | 0.90 | 0.79 | 0.840 ± 0.025 | 338 | – |
+| Correlated (no CVE) | 0.94 | 0.92 | 0.930 ± 0.015 | 187 | – |
+| Correlated + CVSS | 0.94 | 0.93 | 0.935 ± 0.014 | 187 | 0.71 |
+| Corr. + CVSS + EPSS + KEV | 0.95 | 0.94 | 0.945 ± 0.013 | 187 | 0.92 |
 
-Datasets are **not** included. Download them from the original sources and place them under `data/`.
+**TABLE VI — Risk Score *R* for Different Targets**
 
-| Purpose | Source | Use |
-|---|---|---|
-| Network attacks | CIC-IDS2017 | Tuning, validation |
-| Generalisation | CSE-CIC-IDS2018, CIC-DDoS2019, UNSW-NB15 | Cross-dataset test |
-| Host behaviour | MalwareBazaar blocklist; VM with benign CPU stress vs. miner-like load | Host rules, CPU calibration |
-| Vulnerabilities | NVD CVE/CPE API 2.0, EPSS (FIRST.org), CISA KEV | CVE, CVSS, EPSS, KEV |
-| End-to-end | Two-VM testbed (`--simulate` and attacker vs. victim) | Correlation, response |
+| Case | C | CVSS | EPSS | KEV | R | Band | Action |
+|---|---|---|---|---|---|---|---|
+| Patched, no CVE | 1.0 | 0.0 | 0.00 | 0 | 0.400 | Medium | Log |
+| Old CVE, low EPSS | 1.0 | 7.5 | 0.12 | 0 | 0.649 | High | Block |
+| CVSS 9.8, unexploited | 1.0 | 9.8 | 0.02 | 0 | 0.698 | High | Block |
+| CVSS 9.8, EPSS, KEV | 1.0 | 9.8 | 0.94 | 1 | 0.982 | Critical | Block |
+| Single-sensor probe | 0.5 | 9.8 | 0.94 | 1 | 0.782 | High | Block |
 
-Public datasets contain only network flows, which is why end-to-end correlation is evaluated on the custom testbed.
+### D. CVE matching
 
-## ⚠️ Limitations
+Of the 80 manually curated software entries, 52 matched exactly, 18 matched approximately and 10 did not match at all, with the majority of the unmatched being custom or renamed software packages (Fig. 2(d)). The 70 matched entries returned the correct CVEs on a manual NVD check in 64 cases (91.4%). A cache hit took approximately 3 ms and did not block the sensor loop, whereas an NVD query without an API key took approximately 640 ms.
 
-- Correlation was tested only on our own testbed, not on external data.
-- Thresholds and weights were tuned on limited data and may not transfer to other traffic.
-- NVD data can lag behind current vulnerability information.
-- `C` and `KEV` take few distinct values, and a network-only event (`w1·C = 0.2`) cannot reach `R_min = 0.6` without vulnerability context.
-- If CVE lookup is unavailable, no enrichment is applied.
+### E. Latency and safety controls
 
-## 🗺️ Roadmap
+Network attacks were detected in 2 to 3 s, malicious processes at the 2 s polling interval, and cryptomining was slowest (7.40 ± 1.06 s) because three samples above the CPU threshold are required (Fig. 2(c)). In all runs, the three safety layers were enforced: allowlisted targets were not acted upon, events with *R* < *R*<sub>min</sub> were only logged, and the audit log contained the reason for each decision.
 
-- [ ] Finish the CVE enrichment module
-- [ ] Agent-based collection from multiple hosts
-- [ ] Event-driven processing
-- [ ] Learn weights and thresholds from labelled incidents
-- [ ] Map incidents to MITRE ATT&CK tactics
+### F. Discussion
+
+There are three salient observations.
+
+1. **Correlation reduces analyst effort.** Correlating network and host events reduces the effort required by the analyst while retaining accuracy.
+2. **Vulnerability context changes the response.** For the same scan, the action differs by target (logged, blocked, or Critical). CVSS alone cannot separate cases that EPSS and KEV can.
+3. **The design has restrictions.** *C* takes only two values and KEV is binary, so *R* has few distinct values below the maximum score. A correlated event with no vulnerability context scores *w*<sub>1</sub>*C* = 0.4, which is below *R*<sub>min</sub> = 0.6, so such events are logged but not blocked.
+
+In addition, the public datasets do not contain host data, so correlation was tested only on a limited testbed, and only limited data was used to tune thresholds and weights.
+
+---
+
+## V. Conclusion
+
+CyberShield XDR is an open, CVE-aware XDR system. Events from a Scapy network sensor and a psutil host sensor are sent to a correlation engine that correlates events within a short time window to build a single incident and enriches it with CVE, CVSS, EPSS and CISA KEV data, which are then scored. Every decision is logged in an audit log: whether to log the event, block the attacker IP or stop the malicious process, under an allowlist, a risk threshold and a dry-run mode. In the evaluation, alerts were reduced, the same attack scored lower on a patched system than on a vulnerable one, and response followed quickly after scoring. Combined network and host detection was not tested outside our testbed, and when CVE lookup is unavailable no enrichment is applied. Future work will include agent-based collection from many hosts, event-driven processing, and weights and thresholds learned from labelled incidents mapped to MITRE ATT&CK.
+
+---
+
+## References
+
+1. M. Khayat, E. Barka, M. A. Serhani, F. Sallabi, K. Shuaib, and H. M. Khater, "Empowering security operation center with artificial intelligence and machine learning—A systematic literature review," *IEEE Access*, vol. 13, pp. 19162–19197, 2025, doi: [10.1109/ACCESS.2025.3532951](https://doi.org/10.1109/ACCESS.2025.3532951).
+2. S. Perone *et al.*, "ZADIG: A novel extended detection and response system," in *Proc. 2024 IEEE Int. Conf. Cyber Security and Resilience (CSR)*, 2024, pp. 688–693, doi: [10.1109/CSR61664.2024.10679420](https://doi.org/10.1109/CSR61664.2024.10679420).
+3. M. A. Maliki, P. Sukarno, and A. A. Wardana, "Integration of heterogeneous IDS with SIEM for DDoS attack detection in computer networked multi-organizational environments," in *Proc. 2024 5th Int. Conf. Communications, Information, Electronic and Energy Systems (CIEES)*, 2024, pp. 1–7, doi: [10.1109/CIEES62939.2024.10811423](https://doi.org/10.1109/CIEES62939.2024.10811423).
+4. A. Chandran, T. K. S. Aravind, R. Y. Vignesh, G. V. Kavya, and M. K. Aman, "Real-time port scan detection and automated response framework using log-based analysis and SIEM integration," in *Proc. 2026 Third Int. Conf. Networking and Communications (ICNWC)*, 2026, pp. 1–6, doi: [10.1109/ICNWC68145.2026.11518227](https://doi.org/10.1109/ICNWC68145.2026.11518227).
+5. A. Kapera and M. Niemiec, "Dynamic risk thresholds for SIEM alerting based on machine learning," *IEEE Access*, vol. 13, pp. 121034–121047, 2025, doi: [10.1109/ACCESS.2025.3588441](https://doi.org/10.1109/ACCESS.2025.3588441).
+6. J. Xie, S. Li, X. Yun, T. Yin, H. Xu, and P. Sun, "Traffic2Chain: Revealing covert multi-step attacks through unsupervised traffic behaviour correlation," *IEEE Trans. Inf. Forensics Security*, vol. 20, pp. 9289–9304, 2025, doi: [10.1109/TIFS.2025.3601396](https://doi.org/10.1109/TIFS.2025.3601396).
+7. Q. Wang, W. Wang, Y. Wang, J. Ren, and B. Zhang, "Multi-stage network attack detection algorithm based on Gaussian mixture hidden Markov model and transfer learning," *IEEE Trans. Autom. Sci. Eng.*, vol. 22, pp. 3470–3484, 2025, doi: [10.1109/TASE.2024.3395355](https://doi.org/10.1109/TASE.2024.3395355).
+8. S. U. Shaukat, S. Khan, and S. Parkinson, "A review on multi-step attack detection," *IEEE Access*, vol. 13, pp. 161779–161805, 2025, doi: [10.1109/ACCESS.2025.3607497](https://doi.org/10.1109/ACCESS.2025.3607497).
+9. Y. Habi, N. Abdelli, M.-T. Kechadi, and A. Tari, "ML driven alert correlation approaches for attack detection," in *Proc. 2025 Int. Conf. Artificial Intelligence and Innovative Applications (AIIA)*, 2025, pp. 1–8, doi: [10.1109/AIIA68273.2025.11383661](https://doi.org/10.1109/AIIA68273.2025.11383661).
+10. M. Venuturumilli, V. L. M. Nune, M. Praveen, H. R. Suresh, G. Elumalai, and P. Chitra, "Enhancing cybersecurity: A scalable system for real-time threat detection using ML and automated response," in *Proc. 2024 Int. Conf. Innovative Computing, Intelligent Communication and Smart Electrical Systems (ICSES)*, 2024, pp. 1–7, doi: [10.1109/ICSES63760.2024.10910406](https://doi.org/10.1109/ICSES63760.2024.10910406).
+11. E. Sujatha, K. Premnath, R. Kulaganachi, V. Pooja, D. Mehanthyka, and N. Suganthi, "Empowering IoT cybersecurity network attacks using machine learning," in *Universal Threats in Expert Applications and Solutions (UNI-TEAS 2025)*, V. S. Rathore, J. M. R. S. Tavares, M. Hanumanthappa, and B. Surendiran, Eds., Lecture Notes in Networks and Systems, vol. 1450. Singapore: Springer, 2026, doi: [10.1007/978-981-96-7289-9_17](https://doi.org/10.1007/978-981-96-7289-9_17).
+12. V. G. da S. Ruffo *et al.*, "Anomaly and intrusion detection using deep learning for software-defined networks: A survey," *Expert Syst. Appl.*, vol. 256, Art. no. 124982, 2024, doi: [10.1016/j.eswa.2024.124982](https://doi.org/10.1016/j.eswa.2024.124982).
+13. S. Fuhrman, O. Gungor, and T. Rosing, "CND-IDS: Continual novelty detection for intrusion detection systems," in *Proc. 2025 62nd ACM/IEEE Design Automation Conf. (DAC)*, 2025, pp. 1–7, doi: [10.1109/DAC63849.2025.11132541](https://doi.org/10.1109/DAC63849.2025.11132541).
+14. S. S. and S. Ramakrishnan *et al.*, "Intrusion detection system with explainable AI and recommendation system," in *Proc. 2026 7th Int. Conf. Smart Systems and Inventive Technology (ICSSIT)*, 2026, pp. 861–870, doi: [10.1109/ICSSIT69151.2026.11656510](https://doi.org/10.1109/ICSSIT69151.2026.11656510).
+15. P. Goldschmidt and D. Chudá, "Network intrusion datasets: A survey, limitations, and recommendations," *Comput. Secur.*, vol. 156, Art. no. 104510, 2025, doi: [10.1016/j.cose.2025.104510](https://doi.org/10.1016/j.cose.2025.104510).
+16. E. H. Tan, I. E. Unal, S. Rhea, and U. Tatar, "Analysis of vulnerability severity and exploit probability scoring frameworks: CVSS and EPSS," in *Proc. 2025 Systems and Information Engineering Design Symp. (SIEDS)*, 2025, pp. 54–59, doi: [10.1109/SIEDS65500.2025.11021216](https://doi.org/10.1109/SIEDS65500.2025.11021216).
+17. N. Shimizu and M. Hashimoto, "Vulnerability management chaining: An integrated framework for efficient cybersecurity risk prioritization," *IEEE Access*, vol. 14, pp. 31407–31424, 2026, doi: [10.1109/ACCESS.2026.3665768](https://doi.org/10.1109/ACCESS.2026.3665768).
+18. B. K. Verma and S. Verma, "A deep learning framework for software vulnerability classification using transfer learning," in *Proc. 2025 Int. Conf. Networks and Cryptology (NETCRYPT)*, 2025, pp. 1197–1205, doi: [10.1109/NETCRYPT65877.2025.11102440](https://doi.org/10.1109/NETCRYPT65877.2025.11102440).
+19. Q. Zhan, X. Hu, Z. Li, X. Xia, D. Lo, and S. Li, "PS3: Precise patch presence test based on semantic symbolic signature," in *Proc. 2024 IEEE/ACM 46th Int. Conf. Software Engineering (ICSE)*, 2024, pp. 2061–2072, doi: [10.1145/3597503.3639134](https://doi.org/10.1145/3597503.3639134).
+
+---
 
 ## 📁 Repository Structure
 
@@ -257,8 +344,10 @@ cybershield-xdr/
 ├── config/                 # thresholds, weights, allowlist
 ├── data/                   # datasets (not tracked)
 ├── testbed/                # attacker / victim VM setup
-├── paper/                  # manuscript
-└── docs/figures/
+├── paper/                  # manuscript (final_ieee_format.docx / PDF)
+└── docs/
+    └── figures/
+        └── fig2_results.jpeg
 ```
 
 ## 📖 Citation
@@ -275,12 +364,12 @@ cybershield-xdr/
 
 ## 👥 Authors
 
-| Name | Role / Department | Affiliation |
-|---|---|---|
-| **Berlin Magthalin R** | Assistant Professor, AI & Data Science | Saveetha Engineering College, Chennai |
-| **Saravana Kumar S** | Information Technology | Saveetha Engineering College, Chennai |
-| **Mohan Raj S** | CSE (Cyber Security) | Saveetha Engineering College, Chennai |
-| **Bala B** | CSE (Cyber Security) | Saveetha Engineering College, Chennai |
+| Name | Department | Affiliation | Contact |
+|---|---|---|---|
+| **Berlin Magthalin R** | Assistant Professor, AI & Data Science | Saveetha Engineering College, Chennai, India | berlinmagthalin@gmail.com |
+| **Saravana Kumar S** | Information Technology | Saveetha Engineering College, Chennai, India | saravanakumar250107@gmail.com |
+| **Mohan Raj S** | CSE (Cyber Security) | Saveetha Engineering College, India | mohanrajamulu80727@gmail.com |
+| **Bala B** | CSE (Cyber Security) | Saveetha Engineering College, Chennai, India | balabaskaran0107@gmail.com |
 
 ## 🤝 Contributing
 
